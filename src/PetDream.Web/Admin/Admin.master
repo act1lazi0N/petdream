@@ -1,15 +1,26 @@
 <%@ Master Language="C#" %>
+<script runat="server">
+    protected void Page_Load(object sender, EventArgs e)
+    {
+        // Gắn phiên bản theo thời điểm sửa tệp để trình duyệt không giữ CSS cũ.
+        css_site.Href = TaiNguyenTinh.Url("~/Content/site.css");
+        css_catalog.Href = TaiNguyenTinh.Url("~/Content/admin-catalog.css");
+        css_accounts.Href = TaiNguyenTinh.Url("~/Content/admin-accounts.css");
+        css_shell.Href = TaiNguyenTinh.Url("~/Content/admin-shell.css");
+        css_orders.Href = TaiNguyenTinh.Url("~/Content/admin-orders.css");
+    }
+</script>
 <!DOCTYPE html>
 <html lang="vi">
 <head runat="server">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>PetDream | Quản trị cửa hàng</title>
-    <link href="~/Content/site.css" rel="stylesheet" runat="server" />
-    <link href="~/Content/admin-catalog.css" rel="stylesheet" runat="server" />
-    <link href="~/Content/admin-accounts.css" rel="stylesheet" runat="server" />
-    <link href="~/Content/admin-shell.css" rel="stylesheet" runat="server" />
-    <link href="~/Content/admin-orders.css" rel="stylesheet" runat="server" />
+    <link id="css_site" href="~/Content/site.css" rel="stylesheet" runat="server" />
+    <link id="css_catalog" href="~/Content/admin-catalog.css" rel="stylesheet" runat="server" />
+    <link id="css_accounts" href="~/Content/admin-accounts.css" rel="stylesheet" runat="server" />
+    <link id="css_shell" href="~/Content/admin-shell.css" rel="stylesheet" runat="server" />
+    <link id="css_orders" href="~/Content/admin-orders.css" rel="stylesheet" runat="server" />
 </head>
 <body class="admin-body">
     <a class="admin-skip" href="#admin-main">Đến nội dung chính</a>

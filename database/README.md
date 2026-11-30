@@ -1,4 +1,26 @@
-# Chuẩn bị database bằng IDE/SSMS
+# Chuẩn bị database
+
+## Cách nhanh: một lệnh
+
+Nhấp đúp `scripts/reset-database.cmd`, hoặc chạy trong PowerShell từ thư mục gốc:
+
+```powershell
+.\scripts\reset-database.ps1
+```
+
+Script đọc kết nối giống website: lấy file mà `Web.config` trỏ tới trong `configSource` (mặc định `ConnectionStrings.example.config`, hoặc `ConnectionStrings.config` riêng của máy) và dùng chuỗi `PetDream` trong đó. Hỗ trợ Windows Authentication, SQL Authentication (`User ID`/`Password`, mật khẩu không hiện trên dòng lệnh), `Encrypt` và `TrustServerCertificate`. `Initial Catalog` phải là `PetDream`.
+
+Sau đó script xóa database `PetDream` trên server đó, chạy toàn bộ migration bên dưới (kể cả `026_catalog_real_photos.sql`), băm mật khẩu bằng chính BCrypt.Net-Next của website, tạo ba tài khoản demo và chạy `demo/001_prepare_demo.sql`. Mật khẩu chung mặc định là `PetDream@123`:
+
+| Vai trò | Email | Điện thoại |
+| --- | --- | --- |
+| Admin | `demo-admin@petdream.test` | `0810000011` |
+| Staff | `demo-staff@petdream.test` | `0810000012` |
+| Khách | `demo-khach@petdream.test` | `0810000010` |
+
+Tùy chọn: `-Force` (không hỏi xác nhận), `-MatKhau 'MatKhauKhac@1'`, `-GiuDatabase` (không xóa, chỉ chạy lại migration + seed), `-BoQuaDemo` (không tạo tài khoản), `-XoaAnhTaiLen` (xóa ảnh admin trong `App_Data/Uploads`), `-Server '.\SQLEXPRESS'` (ghi đè server, giữ cách xác thực), `-CauHinh <file>` (dùng file cấu hình khác). Cần `sqlcmd` (đi kèm SSMS/Visual Studio) và đã Restore NuGet một lần để có `BCrypt-Net-Next.dll`. Vì script xóa database, nó từ chối server không nằm trên máy này trừ khi thêm `-ChoPhepMayKhac`.
+
+## Chạy tay bằng IDE/SSMS
 
 Kết nối `(localdb)\MSSQLLocalDB` bằng Windows Authentication trong **SQL Server Object Explorer** của Visual Studio hoặc SSMS. Chạy lần lượt:
 
@@ -20,6 +42,7 @@ Kết nối `(localdb)\MSSQLLocalDB` bằng Windows Authentication trong **SQL S
 16. `019_pet_reviews_schema.sql`: tạo bảng DANH_GIA, liên kết chi tiết đơn đã giao và người nhập.
 17. `020_pet_reviews_read.sql`: đọc đánh giá công khai và danh sách kiểm duyệt.
 18. `021_pet_reviews_write.sql`: lưu, duyệt, ẩn và xóa mềm đánh giá, có kiểm tra quyền và phiên bản.
+19. `026_catalog_real_photos.sql`: chuyển 30 hồ sơ seed từ ảnh AI sang ảnh chụp thật (2 ảnh/bé). Database mới tạo từ 003 đã có sẵn ảnh thật; file này dùng để nâng cấp database cũ và không đụng tới ảnh admin đã tải lên.
 
 Mỗi file chứa `GO`, chạy bằng cửa sổ SQL Query. Không cần script PowerShell hoặc thao tác tự động lúc website khởi động. Nếu IDE hỏi encoding, chọn UTF-8 để giữ đúng tiếng Việt.
 
@@ -36,7 +59,7 @@ Kiểm tra:
 ```sql
 USE PetDream;
 SELECT COUNT(*) AS SoHoSo FROM dbo.THU_CUNG; -- 30 trên database mới
-SELECT COUNT(*) AS SoAnh FROM dbo.ANH_THU_CUNG; -- 30
+SELECT COUNT(*) AS SoAnh FROM dbo.ANH_THU_CUNG; -- 60 (2 ảnh chụp mỗi bé)
 EXEC dbo.sp_Loai_DanhSach; -- 3 loài, mỗi loài 10 hồ sơ
 EXEC dbo.sp_ThuCung_DanhSach @TuKhoa=N'bong', @Trang=1; -- 3 hồ sơ
 ```
@@ -65,7 +88,7 @@ WHERE Email = @Email AND HoatDong = 1 AND DaXoa = 0 AND VaiTro <> @VaiTro;
 SELECT Id, Email, VaiTro FROM dbo.TAI_KHOAN WHERE Email = @Email;
 ```
 
-Đăng nhập lại và mở `/Admin/TaiKhoan.aspx` qua HTTPS để quản lý tài khoản. Đăng ký trên website luôn tạo vai trò `khach`. Chỉ admin được vào module tài khoản; khi đổi quyền, khóa, mở khóa hoặc xóa mềm, phiên cũ của tài khoản bị vô hiệu hóa. Không thể khóa, xóa hoặc hạ quyền admin hoạt động cuối cùng.
+Đăng nhập lại và mở `/Admin/TaiKhoan.aspx` để quản lý tài khoản. Đăng ký trên website luôn tạo vai trò `khach`. Chỉ admin được vào module tài khoản; khi đổi quyền, khóa, mở khóa hoặc xóa mềm, phiên cũ của tài khoản bị vô hiệu hóa. Không thể khóa, xóa hoặc hạ quyền admin hoạt động cuối cùng.
 
 Để kiểm tra F05, mở `/Admin/Loai.aspx` hoặc `/Admin/ThuCung.aspx`. Admin được quản lý loài và hồ sơ; staff được xem loài và thêm, sửa, ngừng giới thiệu thú cưng. Chỉ admin được xóa mềm hồ sơ. Không thể xóa loài còn hồ sơ hoặc xóa hồ sơ đang trong đơn hoạt động; trạng thái giữ chỗ và đã bán do đơn hàng quản lý.
 
