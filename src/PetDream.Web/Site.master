@@ -1,11 +1,18 @@
 <%@ Master Language="C#" %>
+<script runat="server">
+    protected void Page_Load(object sender, EventArgs e)
+    {
+        // Gắn phiên bản theo thời điểm sửa tệp để trình duyệt không giữ CSS cũ.
+        css_site.Href = TaiNguyenTinh.Url("~/Content/site.css");
+    }
+</script>
 <!DOCTYPE html>
 <html lang="vi">
 <head runat="server">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>PetDream</title>
-    <link href="~/Content/site.css" rel="stylesheet" runat="server" />
+    <link id="css_site" href="~/Content/site.css" rel="stylesheet" runat="server" />
     <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
 </head>
 <body class="site-body">
