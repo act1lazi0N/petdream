@@ -30,7 +30,7 @@ Yêu cầu Windows, Visual Studio với workload **ASP.NET and web development**
 
 1. Mở `PetDream.sln`.
 2. Chuột phải solution → **Restore NuGet Packages**. Cần Internet cho lần tải package đầu tiên.
-3. Nạp database bằng một lệnh: nhấp đúp `scripts/reset-database.cmd`. Script tạo lại `PetDream` trên `(localdb)\MSSQLLocalDB`, nạp ảnh và tạo sẵn 3 tài khoản demo (admin/staff/khách, mật khẩu `PetDream@123`). Muốn chạy tay từng file thì xem [hướng dẫn database](database/README.md).
+3. Nạp database bằng một lệnh: nhấp đúp `scripts/reset-database.cmd`. Script đọc chuỗi kết nối mà `Web.config` đang dùng (file example hoặc `ConnectionStrings.config` riêng), tạo lại `PetDream`, nạp ảnh và tạo sẵn 3 tài khoản demo (admin/staff/khách, mật khẩu `PetDream@123`). Muốn chạy tay từng file thì xem [hướng dẫn database](database/README.md).
 4. Chọn `PetDream.Web` làm **StartUp Project**, chọn `Default.aspx` làm **Start Page** nếu IDE chưa chọn sẵn.
 5. Chọn **Build Solution**, rồi chuột phải `Default.aspx` → **View in Browser** (hoặc nhấn **Ctrl+F5**). Website chạy bằng HTTP tại `http://localhost:8088/`, không cần cấu hình SSL.
 
