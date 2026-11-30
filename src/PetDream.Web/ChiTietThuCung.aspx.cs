@@ -51,8 +51,8 @@ public partial class ChiTietThuCung : TrangCoCsrf
                     foreach (DataRow row in anh.Rows)
                         if (Convert.ToInt32(row["Id"]) == anhId) chon = row;
                 anh_chinh.Attributes["style"] = HienThiThuCung.Anh(chon["DuongDan"], chon["OAnh"]);
-                chu_thich_anh.Visible = System.Text.RegularExpressions.Regex.IsMatch(
-                    Convert.ToString(chon["DuongDan"]), @"\A~/Images/pets/(dogs|cats|hamsters)\.png\z");
+                chu_thich_anh.Visible = HienThiThuCung.LaAnhMau(chon["DuongDan"]);
+                lit_nguon_anh.Text = HienThiThuCung.NguonAnh(chon["DuongDan"]);
                 rpt_anh.Visible = anh.Rows.Count > 1;
                 rpt_anh.DataSource = anh;
                 rpt_anh.DataBind();

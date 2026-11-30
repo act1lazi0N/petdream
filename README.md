@@ -8,7 +8,7 @@ Phong cách giao diện hồng/tím pastel, lấy cảm hứng từ mẫu PetDre
 - Solution Web Site dùng đường dẫn tương đối, mở và chạy trực tiếp trong Visual Studio.
 - Trang chủ, danh mục và chi tiết thú cưng responsive, đọc dữ liệu SQL Server qua ADO.NET/stored procedure.
 - Tìm tên/giống không phân biệt hoa thường hoặc dấu tiếng Việt; lọc loài, giới tính, khoảng giá; sắp xếp và phân trang 10 hồ sơ.
-- Schema, procedure và seed chạy lại được: 3 loài, 30 hồ sơ, 30 ảnh minh họa trong 3 tệp local.
+- Schema, procedure và seed chạy lại được: 3 loài, 30 hồ sơ, 60 ảnh chụp thật (Wikimedia Commons, ghi nguồn từng ảnh).
 - Đăng ký, đăng nhập bằng email hoặc số điện thoại, sửa hồ sơ, đổi mật khẩu và đăng xuất.
 - Giỏ hàng theo phiên, thêm/xóa từ website và giữ giỏ khi đăng nhập. Tạm tính dựa trên giá hiện tại của các bé đang tìm chủ.
 - Đặt hàng COD với phí giao 30.000đ: giữ chỗ các bé trong một transaction, chặn gửi lặp, báo khi giá đổi. Khách xem lịch sử, chi tiết và hủy đơn khi còn chờ xác nhận.
@@ -22,7 +22,7 @@ Phong cách giao diện hồng/tím pastel, lấy cảm hứng từ mẫu PetDre
 - Dependency cố định phiên bản, restore bằng NuGet trong IDE; JavaScript được phục vụ local.
 - Quy ước mã nguồn, thư mục database và tài liệu kiến trúc.
 
-Hồ sơ và ảnh AI là dữ liệu minh họa cho đồ án.
+Hồ sơ là dữ liệu minh họa cho đồ án; ảnh là ảnh giống loài có giấy phép CC, xem [nguồn ảnh](docs/catalog-assets.md).
 
 ## Chạy bằng Visual Studio
 
@@ -30,7 +30,7 @@ Yêu cầu Windows, Visual Studio với workload **ASP.NET and web development**
 
 1. Mở `PetDream.sln`.
 2. Chuột phải solution → **Restore NuGet Packages**. Cần Internet cho lần tải package đầu tiên.
-3. Mở SSMS hoặc SQL Server Object Explorer trong Visual Studio, kết nối `(localdb)\MSSQLLocalDB` bằng Windows Authentication. Chạy các file theo thứ tự trong [hướng dẫn database](database/README.md). Nếu đã cập nhật đến F07, chạy tiếp 019–021 cho chức năng đánh giá.
+3. Nạp database bằng một lệnh: nhấp đúp `scripts/reset-database.cmd`. Script tạo lại `PetDream` trên `(localdb)\MSSQLLocalDB`, nạp ảnh và tạo sẵn 3 tài khoản demo (admin/staff/khách, mật khẩu `PetDream@123`). Muốn chạy tay từng file thì xem [hướng dẫn database](database/README.md).
 4. Chọn `PetDream.Web` làm **StartUp Project**, chọn `Default.aspx` làm **Start Page** nếu IDE chưa chọn sẵn.
 5. Chọn **Build Solution**, rồi chuột phải `Default.aspx` → **View in Browser** (hoặc nhấn **Ctrl+F5**). Website chạy bằng HTTP tại `http://localhost:8088/`, không cần cấu hình SSL.
 

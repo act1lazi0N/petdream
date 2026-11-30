@@ -8,7 +8,7 @@
     <link href="~/Content/site.css" rel="stylesheet" runat="server" />
     <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
 </head>
-<body>
+<body class="site-body">
     <a class="skip-link" href="#noi-dung">Đến nội dung chính</a>
     <form id="form_chinh" runat="server">
         <asp:ScriptManager ID="script_chinh" runat="server" EnableCdn="false">
@@ -34,7 +34,49 @@
         <main id="noi-dung" class="container">
             <asp:ContentPlaceHolder ID="MainContent" runat="server" />
         </main>
-        <footer class="site-footer"><strong>PetDream</strong><p>Ngôi nhà của những người yêu thú cưng</p></footer>
+        <footer class="site-footer">
+            <div class="footer-inner">
+                <section class="footer-brand" aria-label="Giới thiệu PetDream">
+                    <a class="footer-logo" href="<%= ResolveUrl("~/Default.aspx") %>"><span aria-hidden="true">🐾</span> PetDream</a>
+                    <p>Ngôi nhà của những người yêu thú cưng. Mỗi bé có hồ sơ riêng để bạn tìm hiểu kỹ trước khi đón về.</p>
+                    <ul class="footer-badges" aria-label="Cam kết">
+                        <li>🐶 Chó</li>
+                        <li>🐱 Mèo</li>
+                        <li>🐹 Hamster</li>
+                    </ul>
+                </section>
+                <nav class="footer-col" aria-label="Khám phá">
+                    <h2>Khám phá</h2>
+                    <ul>
+                        <li><a href="<%= ResolveUrl("~/Default.aspx") %>">Trang chủ</a></li>
+                        <li><a href="<%= ResolveUrl("~/ThuCung.aspx") %>">Tất cả thú cưng</a></li>
+                        <li><a href="<%= ResolveUrl("~/ThuCung.aspx?sort=gia_tang") %>">Giá từ thấp đến cao</a></li>
+                        <li><a href="<%= ResolveUrl("~/LienHe.aspx") %>">Tư vấn chọn bé</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-col" aria-label="Tài khoản và đơn hàng">
+                    <h2>Khách hàng</h2>
+                    <ul>
+                        <li><a href="<%= ResolveUrl("~/GioHang.aspx") %>">Giỏ hàng</a></li>
+                        <li><a href="<%= ResolveUrl("~/DonHang.aspx") %>">Đơn hàng của tôi</a></li>
+                        <li><a href="<%= ResolveUrl("~/TaiKhoan.aspx") %>">Tài khoản</a></li>
+                        <li><a href="<%= ResolveUrl("~/DangKy.aspx") %>">Đăng ký thành viên</a></li>
+                    </ul>
+                </nav>
+                <section class="footer-col" aria-labelledby="footer-hotro">
+                    <h2 id="footer-hotro">Mua sắm an tâm</h2>
+                    <ul class="footer-facts">
+                        <li><span aria-hidden="true">💳</span> Thanh toán khi nhận hàng (COD)</li>
+                        <li><span aria-hidden="true">🚚</span> Phí giao cố định 30.000 ₫</li>
+                        <li><span aria-hidden="true">💬</span> <a href="<%= ResolveUrl("~/LienHe.aspx") %>">Gửi lời nhắn cho cửa hàng</a></li>
+                    </ul>
+                </section>
+            </div>
+            <div class="footer-bottom">
+                <small>© <%= DateTime.Now.Year %> PetDream · Đồ án website bán thú cưng (ASP.NET Web Forms)</small>
+                <small>Ảnh thú cưng: Wikimedia Commons, giấy phép CC · Hồ sơ là dữ liệu minh họa</small>
+            </div>
+        </footer>
     </form>
 </body>
 </html>

@@ -40,7 +40,7 @@
                         </ItemTemplate>
                     </asp:Repeater>
                 </div>
-                <p id="chu_thich_anh" runat="server" visible="false" class="image-caption">Hình ảnh minh họa</p>
+                <p id="chu_thich_anh" runat="server" visible="false" class="image-caption"><asp:Literal ID="lit_nguon_anh" runat="server" /></p>
             </div>
             <div class="detail-copy">
                 <p class="eyebrow">
