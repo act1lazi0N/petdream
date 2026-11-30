@@ -8,7 +8,9 @@ Nhấp đúp `scripts/reset-database.cmd`, hoặc chạy trong PowerShell từ t
 .\scripts\reset-database.ps1
 ```
 
-Script xóa database `PetDream` trên `(localdb)\MSSQLLocalDB`, chạy toàn bộ migration bên dưới (kể cả `026_catalog_real_photos.sql`), băm mật khẩu bằng chính BCrypt.Net-Next của website, tạo ba tài khoản demo và chạy `demo/001_prepare_demo.sql`. Mật khẩu chung mặc định là `PetDream@123`:
+Script đọc kết nối giống website: lấy file mà `Web.config` trỏ tới trong `configSource` (mặc định `ConnectionStrings.example.config`, hoặc `ConnectionStrings.config` riêng của máy) và dùng chuỗi `PetDream` trong đó. Hỗ trợ Windows Authentication, SQL Authentication (`User ID`/`Password`, mật khẩu không hiện trên dòng lệnh), `Encrypt` và `TrustServerCertificate`. `Initial Catalog` phải là `PetDream`.
+
+Sau đó script xóa database `PetDream` trên server đó, chạy toàn bộ migration bên dưới (kể cả `026_catalog_real_photos.sql`), băm mật khẩu bằng chính BCrypt.Net-Next của website, tạo ba tài khoản demo và chạy `demo/001_prepare_demo.sql`. Mật khẩu chung mặc định là `PetDream@123`:
 
 | Vai trò | Email | Điện thoại |
 | --- | --- | --- |
@@ -16,7 +18,7 @@ Script xóa database `PetDream` trên `(localdb)\MSSQLLocalDB`, chạy toàn b�
 | Staff | `demo-staff@petdream.test` | `0810000012` |
 | Khách | `demo-khach@petdream.test` | `0810000010` |
 
-Tùy chọn: `-Force` (không hỏi xác nhận), `-MatKhau 'MatKhauKhac@1'`, `-GiuDatabase` (không xóa, chỉ chạy lại migration + seed), `-BoQuaDemo` (không tạo tài khoản), `-XoaAnhTaiLen` (xóa ảnh admin trong `App_Data/Uploads`). Cần `sqlcmd` (đi kèm SSMS/Visual Studio) và đã Restore NuGet một lần để có `BCrypt-Net-Next.dll`. Script chỉ chạy với LocalDB.
+Tùy chọn: `-Force` (không hỏi xác nhận), `-MatKhau 'MatKhauKhac@1'`, `-GiuDatabase` (không xóa, chỉ chạy lại migration + seed), `-BoQuaDemo` (không tạo tài khoản), `-XoaAnhTaiLen` (xóa ảnh admin trong `App_Data/Uploads`), `-Server '.\SQLEXPRESS'` (ghi đè server, giữ cách xác thực), `-CauHinh <file>` (dùng file cấu hình khác). Cần `sqlcmd` (đi kèm SSMS/Visual Studio) và đã Restore NuGet một lần để có `BCrypt-Net-Next.dll`. Vì script xóa database, nó từ chối server không nằm trên máy này trừ khi thêm `-ChoPhepMayKhac`.
 
 ## Chạy tay bằng IDE/SSMS
 

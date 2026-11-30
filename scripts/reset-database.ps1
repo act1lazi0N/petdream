@@ -1,18 +1,26 @@
 ﻿<#
 .SYNOPSIS
-    Xóa và nạp lại toàn bộ database PetDream trên LocalDB bằng một lệnh.
+    Xóa và nạp lại toàn bộ database PetDream bằng một lệnh.
 
 .DESCRIPTION
-    1. Khởi động (hoặc tạo) instance LocalDB.
+    Kết nối được đọc từ đúng file mà website dùng: Web.config -> connectionStrings configSource
+    (ConnectionStrings.example.config hoặc ConnectionStrings.config trên máy), chuỗi "PetDream".
+    Hỗ trợ Windows Authentication và SQL Authentication (User ID/Password), Encrypt và
+    TrustServerCertificate. Mặc định chỉ chạy với SQL Server trên chính máy này.
+
+    0. Đọc chuỗi kết nối của website.
+    1. Khởi động (hoặc tạo) instance LocalDB nếu chuỗi kết nối dùng LocalDB.
     2. Xóa database PetDream cũ (ngắt mọi kết nối đang mở, kể cả IIS Express).
     3. Chạy toàn bộ migration trong database/ theo đúng thứ tự của database/README.md.
     4. Băm mật khẩu bằng chính BCrypt.Net-Next của website rồi tạo sẵn 3 tài khoản demo
        (khách, admin, staff) và chạy database/demo/001_prepare_demo.sql.
 
-    Không cần đăng ký tay hay tự băm bcrypt nữa. Chỉ dùng cho LocalDB trên máy phát triển.
+    Không cần đăng ký tay hay tự băm bcrypt nữa. Chỉ dùng cho database phát triển/demo.
 
 .EXAMPLE
     .\scripts\reset-database.ps1
+.EXAMPLE
+    .\scripts\reset-database.ps1 -Server '.\SQLEXPRESS'   # ghi đè server, giữ cách xác thực trong cấu hình
 .EXAMPLE
     .\scripts\reset-database.ps1 -Force -MatKhau 'MatKhauRieng@1'
 .EXAMPLE
@@ -20,13 +28,15 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Server = '(localdb)\MSSQLLocalDB',
+    [string]$Server,                 # bỏ trống = lấy Data Source từ cấu hình của website
+    [string]$CauHinh,                # bỏ trống = file mà Web.config đang trỏ tới
     [string]$MatKhau = 'PetDream@123',
     [switch]$Force,
     [switch]$GiuDatabase,
     [switch]$BoQuaDemo,
     [switch]$XoaAnhTaiLen,
-    [string]$ThuMucDuLieu
+    [string]$ThuMucDuLieu,
+    [switch]$ChoPhepMayKhac          # cho phép server không nằm trên máy này (cẩn thận: script XÓA database)
 )
 
 Set-StrictMode -Version 2.0
@@ -56,21 +66,86 @@ $DemoAccounts = @(
 
 function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Magenta }
 
-function Get-SqlCmd {
+function Get-CsValue($Builder, [string[]]$Names) {
+    foreach ($n in $Names) {
+        $v = $null
+        if ($Builder.TryGetValue($n, [ref]$v) -and "$v".Trim()) { return "$v".Trim() }
+    }
+    return $null
+}
+
+function Test-CsTrue([string]$Value) { return $Value -and ($Value -match '^(true|yes|sspi|strict|mandatory)$') }
+
+function Read-WebConnection {
+    # Đọc giống website: Web.config -> <connectionStrings configSource="..."> hoặc khai báo trực tiếp.
+    $webConfig = Join-Path $WebDir 'Web.config'
+    if ($CauHinh) {
+        $file = (Resolve-Path -LiteralPath $CauHinh).Path
+    } else {
+        [xml]$web = Get-Content -LiteralPath $webConfig -Raw -Encoding UTF8
+        $node = $web.configuration.connectionStrings
+        if (-not $node) { throw 'Web.config không có <connectionStrings>.' }
+        $source = $node.GetAttribute('configSource')
+        $file = if ($source) { Join-Path $WebDir $source } else { $webConfig }
+    }
+    if (-not (Test-Path -LiteralPath $file)) {
+        throw "Web.config trỏ tới $file nhưng file không tồn tại. Tạo file đó (chép từ ConnectionStrings.example.config) hoặc sửa configSource."
+    }
+    [xml]$xml = Get-Content -LiteralPath $file -Raw -Encoding UTF8
+    $add = $xml.SelectSingleNode("//connectionStrings/add[@name='PetDream'] | /connectionStrings/add[@name='PetDream']")
+    if (-not $add) { throw "Không thấy chuỗi kết nối name=""PetDream"" trong $file." }
+
+    $b = New-Object System.Data.Common.DbConnectionStringBuilder
+    $b.set_ConnectionString($add.GetAttribute('connectionString'))   # gán thuộc tính trực tiếp sẽ bị PowerShell coi là thêm key
+    if (Get-CsValue $b @('AttachDbFilename', 'Extended Properties', 'Initial File Name')) {
+        throw 'Chuỗi kết nối dùng AttachDbFilename, script chưa hỗ trợ. Hãy dùng Initial Catalog=PetDream.'
+    }
+    return [pscustomobject]@{
+        File       = $file
+        Server     = Get-CsValue $b @('Data Source', 'Server', 'Address', 'Addr', 'Network Address')
+        Database   = Get-CsValue $b @('Initial Catalog', 'Database')
+        Integrated = Test-CsTrue (Get-CsValue $b @('Integrated Security', 'Trusted_Connection'))
+        User       = Get-CsValue $b @('User ID', 'UID', 'User')
+        Password   = Get-CsValue $b @('Password', 'PWD')
+        Encrypt    = Test-CsTrue (Get-CsValue $b @('Encrypt'))
+        Trust      = Test-CsTrue (Get-CsValue $b @('TrustServerCertificate', 'Trust Server Certificate'))
+    }
+}
+
+function Test-LocalServer([string]$DataSource) {
+    if ($DataSource -match '^\(localdb\)\\') { return $true }
+    $hostPart = ($DataSource -replace '^(tcp|np|lpc):', '') -replace '[\\,].*$', ''
+    return $hostPart -in @('.', '(local)', 'localhost', '127.0.0.1', '::1', $env:COMPUTERNAME)
+}
+
+function Get-SqlCmd($Conn) {
     $cmd = Get-Command sqlcmd -ErrorAction SilentlyContinue
     if (-not $cmd) {
         throw 'Không tìm thấy sqlcmd. Cài "SQL Server Command Line Utilities" (đi kèm SSMS/Visual Studio) hoặc: winget install Microsoft.Sqlcmd'
     }
     $help = (& $cmd.Source '-?' 2>&1 | Out-String)
-    # sqlcmd 18+ / go-sqlcmd mặc định bắt buộc mã hóa; LocalDB không hỗ trợ TLS nên tắt bắt buộc.
+    # sqlcmd 18+ / go-sqlcmd mặc định bắt buộc mã hóa (-N[s|m|o]); bản 17 thì mặc định không mã hóa.
+    $isV18 = ($help -match 's\|m\|o') -or ($help -match '--encrypt-connection')
     $extra = @()
-    if ($help -match 's\|m\|o' -or $help -match '--encrypt-connection') { $extra += '-No' }
+    if ($Conn.Server -match '^\(localdb\)\\') {
+        if ($isV18) { $extra += '-No' }          # LocalDB không hỗ trợ TLS
+    } else {
+        if ($Conn.Encrypt) { $extra += '-N' } elseif ($isV18) { $extra += '-No' }
+        if ($Conn.Trust) { $extra += '-C' }
+    }
+    if ($Conn.Integrated -or -not $Conn.User) {
+        $extra += '-E'
+    } else {
+        # Mật khẩu đi qua biến môi trường SQLCMDPASSWORD, không lộ trên dòng lệnh.
+        $extra += @('-U', $Conn.User)
+        $env:SQLCMDPASSWORD = $Conn.Password
+    }
     return @{ Path = $cmd.Source; Extra = $extra }
 }
 
 function Invoke-Sql {
     param([string]$File, [string]$Query, [string]$Database = 'master')
-    $sqlArgs = @('-S', $Server, '-E', '-d', $Database, '-b', '-I', '-f', '65001', '-h', '-1', '-W') + $script:SqlCmd.Extra
+    $sqlArgs = @('-S', $Server, '-d', $Database, '-b', '-I', '-f', '65001', '-h', '-1', '-W') + $script:SqlCmd.Extra
     if ($File) { $sqlArgs += @("-i", $File) } else { $sqlArgs += @("-Q", $Query) }
     $output = & $script:SqlCmd.Path @sqlArgs 2>&1
     $code = $LASTEXITCODE
@@ -116,32 +191,51 @@ function Get-BCryptType {
 function ConvertTo-SqlLiteral([string]$Value) { return "N'" + $Value.Replace("'", "''") + "'" }
 
 # ------------------------------------------------------------------------------------------
+trap { Remove-Item Env:SQLCMDPASSWORD -ErrorAction SilentlyContinue; break }
+
 Write-Host 'PetDream - nạp lại database' -ForegroundColor Cyan
+$Conn = Read-WebConnection
+if ($Server) { $Conn.Server = $Server }
+$Server = $Conn.Server
+if (-not $Server) { throw "Chuỗi kết nối trong $($Conn.File) thiếu Data Source." }
+if ($Conn.Database -and $Conn.Database -ne $DbName) {
+    throw "Chuỗi kết nối dùng Initial Catalog=$($Conn.Database), nhưng các file SQL cố định USE $DbName. Đổi Initial Catalog về $DbName."
+}
+$isLocalDb = $Server -match '^\(localdb\)\\'
+$auth = if ($Conn.Integrated -or -not $Conn.User) { 'Windows Authentication' } else { "SQL Authentication ($($Conn.User))" }
+
+Write-Host "  Cấu hình : $(Split-Path -Leaf $Conn.File)"
 Write-Host "  Server   : $Server"
 Write-Host "  Database : $DbName"
+Write-Host "  Xác thực : $auth"
 
-if ($Server -notmatch '^\(localdb\)\\') {
-    throw 'Script chỉ dành cho LocalDB trên máy phát triển. Không chạy lên SQL Server dùng chung.'
+if (-not (Test-LocalServer $Server) -and -not $ChoPhepMayKhac) {
+    throw "Server '$Server' không nằm trên máy này. Script XÓA database nên mặc định từ chối; thêm -ChoPhepMayKhac nếu chắc chắn đây là database demo."
 }
 if ($MatKhau.Length -lt 8) { throw 'Mật khẩu demo cần ít nhất 8 ký tự.' }
 
-$script:SqlCmd = Get-SqlCmd
+$script:SqlCmd = Get-SqlCmd $Conn
 
 if (-not $GiuDatabase -and -not $Force) {
     $answer = Read-Host "Database $DbName trên $Server sẽ bị XÓA và tạo lại (mất mọi đơn/tài khoản đang có). Gõ Y để tiếp tục"
-    if ($answer -notin @('y', 'Y')) { Write-Host 'Đã hủy.'; exit 1 }
+    if ($answer -notin @('y', 'Y')) { Remove-Item Env:SQLCMDPASSWORD -ErrorAction SilentlyContinue; Write-Host 'Đã hủy.'; exit 1 }
 }
 
-Write-Step 'Khởi động LocalDB'
-$instance = $Server -replace '^\(localdb\)\\', ''
-$sqllocaldb = Get-Command sqllocaldb -ErrorAction SilentlyContinue
-if ($sqllocaldb) {
-    $info = (& $sqllocaldb.Source info) -join "`n"
-    if ($info -notmatch "(?m)^$([regex]::Escape($instance))\s*$") { & $sqllocaldb.Source create $instance | Out-Host }
-    & $sqllocaldb.Source start $instance | Out-Host
-} else {
-    Write-Host '  (không thấy sqllocaldb, giả định instance đã chạy)'
+if ($isLocalDb) {
+    Write-Step 'Khởi động LocalDB'
+    $instance = $Server -replace '^\(localdb\)\\', ''
+    $sqllocaldb = Get-Command sqllocaldb -ErrorAction SilentlyContinue
+    if ($sqllocaldb) {
+        $info = (& $sqllocaldb.Source info) -join "`n"
+        if ($info -notmatch "(?m)^$([regex]::Escape($instance))\s*$") { & $sqllocaldb.Source create $instance | Out-Host }
+        & $sqllocaldb.Source start $instance | Out-Host
+    } else {
+        Write-Host '  (không thấy sqllocaldb, giả định instance đã chạy)'
+    }
 }
+
+Write-Step 'Kiểm tra kết nối'
+Invoke-Sql -Query "SET NOCOUNT ON; SELECT CONCAT(N'  ', @@SERVERNAME, N' - SQL Server ', CONVERT(nvarchar(30), SERVERPROPERTY('ProductVersion')));" | Out-Host
 
 if (-not $GiuDatabase) {
     Write-Step "Xóa database $DbName cũ"
@@ -250,3 +344,4 @@ if (-not $BoQuaDemo) {
     Write-Host '    Khách : demo-khach@petdream.test  / 0810000010'
     Write-Host '  Nếu đang đăng nhập trên trình duyệt, hãy đăng xuất rồi đăng nhập lại.'
 }
+Remove-Item Env:SQLCMDPASSWORD -ErrorAction SilentlyContinue
